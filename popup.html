@@ -222,8 +222,8 @@
     <p id="domainName"></p>
 
     <div class="textContainer" style="margin-top:10px;">
-      <p id="info2">Generated password is your password + domain name, hashed to SHA256 and "B.2" added at the end,
-        because of usual requirement of at least 1 capital letter and 1 symbol.
+      <p id="info2">Generated password is your password + domain name, hashed to SHA256 trimmed to 11 characters and "B.2" added at the end,
+        because of usual requirement of at least 1 capital letter and 1 symbol, and password not going over 14 characters on some sites.
       </p>
     </div>
   </div>
