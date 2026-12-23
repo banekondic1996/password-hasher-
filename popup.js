@@ -1,17 +1,28 @@
 // Display domain name when popup opens
 let currentDomain = '';
 
+// Typed domain wins; otherwise use the current tab's domain
+function getDomain() {
+  const typed = document.getElementById('domainInput').value.trim().toLowerCase();
+  return typed || currentDomain;
+}
+
+function showDomain() {
+  const domain = getDomain();
+  document.getElementById('domainName').textContent = domain ? `Domain: "${domain}"` : 'Unable to detect domain';
+  document.getElementById('outputDomain').textContent = domain || '?';
+}
+
 async function displayDomain() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const url = new URL(tab.url);
     currentDomain = url.hostname;
-    document.getElementById('domainName').textContent = `Domain: "${currentDomain}"`;
-    document.getElementById('outputDomain').textContent = currentDomain;
   } catch (error) {
-    document.getElementById('domainName').textContent = 'Unable to detect domain';
-    document.getElementById('outputDomain').textContent = '?';
+    currentDomain = '';
   }
+  showDomain();
+  updatePreview();
 }
 
 async function computeHash(password, domain) {
@@ -25,24 +36,34 @@ async function computeHash(password, domain) {
 }
 
 // Live preview
-document.getElementById('previewInput').addEventListener('input', async (e) => {
-  const val = e.target.value;
+async function updatePreview() {
+  const val = document.getElementById('previewInput').value;
+  const domain = getDomain();
   const output = document.getElementById('outputPassword');
   const copyBtn = document.getElementById('copyBtn');
+  const hashBtn = document.getElementById('hashBtn');
   if (!val) {
     output.textContent = 'enter password above';
     output.classList.add('placeholder');
-    copyBtn.disabled = true;
+    copyBtn.disabled = hashBtn.disabled = true;
     return;
   }
   output.classList.remove('placeholder');
   output.textContent = '…';
-  copyBtn.disabled = true;
-  if (currentDomain) {
-    const hashed = await computeHash(val, currentDomain);
+  copyBtn.disabled = hashBtn.disabled = true;
+  if (domain) {
+    const hashed = await computeHash(val, domain);
+    // Skip stale results if the inputs changed while hashing
+    if (val !== document.getElementById('previewInput').value || domain !== getDomain()) return;
     output.textContent = hashed;
-    copyBtn.disabled = false;
+    copyBtn.disabled = hashBtn.disabled = false;
   }
+}
+
+document.getElementById('previewInput').addEventListener('input', updatePreview);
+document.getElementById('domainInput').addEventListener('input', () => {
+  showDomain();
+  updatePreview();
 });
 
 // Toggle password visibility
@@ -54,7 +75,7 @@ document.getElementById('toggleVisibility').addEventListener('click', () => {
 // Copy button
 document.getElementById('copyBtn').addEventListener('click', () => {
   const text = document.getElementById('outputPassword').textContent;
-  if (!text || text === 'enter password above') return;
+  if (!text || text === 'enter password above' || text === '…') return;
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById('copyBtn');
     btn.textContent = '✓ Copied';
@@ -80,63 +101,9 @@ document.getElementById('backBtn').addEventListener('click', () => {
   document.getElementById('helpView').style.display = 'none';
 });
 
-document.getElementById('hashBtn').addEventListener('click', async () => {
-  const btn = document.getElementById('hashBtn');
-  const status = document.getElementById('status');
-
-  btn.disabled = true;
-  status.textContent = 'Processing...';
-  status.className = 'info';
-
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    // Pass the TLD list into the injected function via args to avoid duplication
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: hashPasswordInPage,
-    });
-    status.textContent = 'Password hashed successfully!';
-    status.className = 'success';
-  } catch (error) {
-    status.textContent = 'Error: ' + error.message;
-    status.className = 'error';
-  } finally {
-    btn.disabled = false;
-  }
+// Hash the hash: move the hashed output into the password field and hash it again
+document.getElementById('hashBtn').addEventListener('click', () => {
+  const output = document.getElementById('outputPassword');
+  document.getElementById('previewInput').value = output.textContent;
+  updatePreview();
 });
-
-async function hashPasswordInPage() {
-  let passwordField = document.activeElement;
-
-  if (!passwordField || passwordField.type !== 'password') {
-    const passwordFields = document.querySelectorAll('input[type="password"]');
-    if (passwordFields.length === 0) {
-      alert('No password field found on this page!');
-      return;
-    }
-    passwordField = passwordFields[passwordFields.length - 1];
-  }
-
-  const originalPassword = passwordField.value;
-  if (!originalPassword) {
-    alert('Password field is empty!');
-    return;
-  }
-
-  const domain = window.location.hostname;;
-
-  const combined = originalPassword + domain;
-  const encoder = new TextEncoder();
-  const data = encoder.encode(combined);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  const hashedPassword = hashHex.slice(0, 11) + 'B.2';
-
-  passwordField.value = hashedPassword;
-  passwordField.dispatchEvent(new Event('input', { bubbles: true }));
-  passwordField.dispatchEvent(new Event('change', { bubbles: true }));
-
-  passwordField.style.backgroundColor = '#d4edda';
-  setTimeout(() => { passwordField.style.backgroundColor = ''; }, 1000);
-}

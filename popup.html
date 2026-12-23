@@ -35,30 +35,6 @@
       background-color: #cccccc;
       cursor: not-allowed;
     }
-    #status {
-      margin-top: 10px;
-      margin-bottom: 5px;
-      padding: 5px;
-      border-radius: 4px;
-      font-size: 14px;
-      text-align: center;
-      height: auto;
-    }
-    .success {
-      background-color: #d4edda;
-      color: #155724;
-      border: 1px solid #c3e6cb;
-    }
-    .error {
-      background-color: #f8d7da;
-      color: #721c24;
-      border: 1px solid #f5c6cb;
-    }
-    .info {
-      background-color: #d1ecf1;
-      color: #0c5460;
-      border: 1px solid #bee5eb;
-    }
     #info2 {
       color: red;
       font-size: 12px;
@@ -200,6 +176,11 @@
 
     <div class="previewSection">
       <div class="inputRow">
+        <label for="domainInput">Domain</label>
+        <input type="text" id="domainInput" placeholder="Optional: current tab" autocomplete="off" spellcheck="false" />
+      </div>
+
+      <div class="inputRow">
         <label for="previewInput">Password</label>
         <input type="password" id="previewInput" placeholder="Type to preview…" autocomplete="off" />
         <button id="toggleVisibility" title="Show/hide password">👁</button>
@@ -209,14 +190,13 @@
         <div class="outputLabel">Hashed output for <span id="outputDomain">…</span></div>
         <div class="outputRow">
           <span id="outputPassword" class="placeholder">enter password above</span>
-          <button id="copyBtn" title="Copy to clipboard">Copy</button>
+          <button id="copyBtn" title="Copy to clipboard" disabled>Copy</button>
         </div>
       </div>
     </div>
 
     <div style="margin-top:14px;">
-      <button id="hashBtn">Hash Password on Page</button>
-      <div id="status"></div>
+      <button id="hashBtn" disabled>Hash the hash</button>
     </div>
 
     <p id="domainName"></p>
